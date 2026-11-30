@@ -68,7 +68,7 @@ migrate -path dev/migrations -database "sqlite3://smotra.db" down
 
 ### Running prod migrations (PostgreSQL + TimescaleDB)
 
-TimescaleDB must be installed and the extension enabled before applying migration 0002 or 0004.
+TimescaleDB must be installed on the server. Migration 0001 runs `CREATE EXTENSION IF NOT EXISTS timescaledb;` (requires a superuser or sufficient privileges). Re-create it manually if you wipe the `public` schema.
 
 ```sql
 -- Once, as superuser

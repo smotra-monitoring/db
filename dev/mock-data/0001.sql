@@ -1,5 +1,3 @@
--- Enable foreign keys for this session
-PRAGMA foreign_keys = ON;
 
 --------------------------------------------------------------------------------
 -- 1. TENANTS & WORKSPACES

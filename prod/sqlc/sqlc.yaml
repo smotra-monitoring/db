@@ -1,0 +1,23 @@
+version: "2"
+sql:
+  - engine: "postgresql"
+    queries: "../../../../internal/database/queries"
+    schema: "../migrations"
+    gen:
+      go:
+        package: "queries"
+        out: "../../../../internal/database/queries"
+        sql_package: "database/sql"
+        overrides:
+          # JSONB columns are handled as raw JSON strings.
+          - db_type: "jsonb"
+            go_type: "string"
+          - db_type: "jsonb"
+            nullable: true
+            go_type: "database/sql.NullString"
+          # INTEGER columns are handled as int64 across the codebase.
+          - db_type: "pg_catalog.int4"
+            go_type: "int64"
+          - db_type: "pg_catalog.int4"
+            nullable: true
+            go_type: "database/sql.NullInt64"

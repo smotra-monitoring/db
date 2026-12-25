@@ -37,10 +37,9 @@ Each file is numbered and self-contained. Apply them in order.
 
 ### Running migrations (PostgreSQL + TimescaleDB)
 
-TimescaleDB must be installed on the server. Migration 0001 runs `CREATE EXTENSION IF NOT EXISTS timescaledb;` (requires a superuser or sufficient privileges). Re-create it manually if you wipe the `public` schema.
+TimescaleDB must be installed on the server **and the extension enabled in the target database before running any migration**. Enabling it is an infrastructure concern; the migrations do not create it (0002 and 0004 fail without it). Run once as a superuser (or a role allowed to create the extension), and again if you re-create the database:
 
 ```sql
--- Once, as superuser
 CREATE EXTENSION IF NOT EXISTS timescaledb;
 ```
 
@@ -86,7 +85,7 @@ migrate -path prod/migrations -database "$DATABASE_URL" down 1
 | User / password | `app_user` / `app_password` |
 | Database | `app_db` |
 
-The `timescaledb` extension is created by migration 0001. Data is not persisted by default (the `pg_ts_data` volume mount is commented out), so `docker compose down` resets the database. To keep data between runs, uncomment the `volumes` lines under `db` and declare `pg_ts_data` under a top-level `volumes:` key.
+The `timescaledb` extension is enabled in `app_db` by the TimescaleDB image itself, so no extra setup is needed. Data is not persisted by default (the `pg_ts_data` volume mount is commented out), so `docker compose down` resets the database. To keep data between runs, uncomment the `volumes` lines under `db` and declare `pg_ts_data` under a top-level `volumes:` key.
 
 ### Start the database
 

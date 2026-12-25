@@ -1,0 +1,33 @@
+services:
+  db:
+    image: timescale/timescaledb:latest-pg16
+    environment:
+      POSTGRES_USER: app_user
+      POSTGRES_PASSWORD: app_password
+      POSTGRES_DB: app_db
+    ports:
+      - "5432:5432"
+    # volumes:
+    #   - pg_ts_data:/var/lib/postgresql/data
+    healthcheck:
+      test: [ "CMD-SHELL", "pg_isready -U app_user -d app_db" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # Applies prod/migrations to the `app_db` database: docker compose run --rm migrate
+  migrate:
+    profiles: [ "migrate" ]
+    build:
+      context: ../..
+      dockerfile: deployments/docker/Dockerfile
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_HOST: db
+      DATABASE_PORT: "5432"
+      DATABASE_USER: app_user
+      DATABASE_PASSWORD: app_password
+      DATABASE_NAME: app_db
+      DATABASE_SSLMODE: disable

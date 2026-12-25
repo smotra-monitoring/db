@@ -8,6 +8,10 @@ Database migrations and schema for the Smotra monitoring platform.
 db/
 ├── prod/
 │   └── migrations/          # PostgreSQL + TimescaleDB migrations (production)
+├── dev/
+│   └── docker-compose/      # Local development database (TimescaleDB container)
+├── deployments/
+│   └── docker/              # Migration runner image (go-migrate + migrations)
 └── docs/                    # This documentation
 ```
 
@@ -69,7 +73,77 @@ migrate -path prod/migrations -database "$DATABASE_URL" up 2
 migrate -path prod/migrations -database "$DATABASE_URL" down 1
 ```
 
-> **Note:** golang-migrate requires paired `*.up.sql` / `*.down.sql` files. Only `*.up.sql` files exist in this repo. Add matching `*.down.sql` files for each migration before using `down` commands in production.
+> **Note:** golang-migrate requires paired `*.up.sql` / `*.down.sql` files. Every migration in this repo has both.
+
+## Local development (Docker Compose)
+
+`dev/docker-compose/docker-compose.yaml` starts a throwaway TimescaleDB (PostgreSQL 16) for development. **Do not use it for production.**
+
+| | |
+|---|---|
+| Image | `timescale/timescaledb:latest-pg16` |
+| Host / port | `localhost:5432` |
+| User / password | `app_user` / `app_password` |
+| Database | `app_db` |
+
+The `timescaledb` extension is created by migration 0001. Data is not persisted by default (the `pg_ts_data` volume mount is commented out), so `docker compose down` resets the database. To keep data between runs, uncomment the `volumes` lines under `db` and declare `pg_ts_data` under a top-level `volumes:` key.
+
+### Start the database
+
+```sh
+cd dev/docker-compose
+docker compose up -d db
+```
+
+### Apply migrations with go-migrate
+
+Dev connection string:
+
+```
+postgresql://app_user:app_password@localhost:5432/app_db?sslmode=disable
+```
+
+**Option 1 — `migrate` service in the compose file (no local install)**
+
+Builds the migration image from [deployments/docker/Dockerfile](../deployments/docker/Dockerfile) (go-migrate + `prod/migrations`) and runs `up` against the `app_db` database on the compose network:
+
+```sh
+cd dev/docker-compose
+docker compose run --rm --build migrate
+```
+
+The runner script only supports `up`. Use Option 2 for `down`, `goto`, `force`, etc.
+
+**Option 2 — local `migrate` CLI** (from the repo root)
+
+```sh
+export DEV_DATABASE_URL="postgresql://app_user:app_password@localhost:5432/app_db?sslmode=disable"
+
+migrate -path prod/migrations -database "$DEV_DATABASE_URL" up
+migrate -path prod/migrations -database "$DEV_DATABASE_URL" down 1
+migrate -path prod/migrations -database "$DEV_DATABASE_URL" version
+```
+
+**Option 3 — go-migrate Docker image, without installing anything**
+
+```sh
+docker run --rm --network host \
+  -v "$PWD/prod/migrations:/migrations:ro" \
+  migrate/migrate:latest \
+  -path /migrations \
+  -database "postgresql://app_user:app_password@localhost:5432/app_db?sslmode=disable" \
+  up
+```
+
+### Reset the dev database
+
+```sh
+cd dev/docker-compose
+docker compose down -v   # removes the container and any volumes
+docker compose up -d db
+```
+
+Then re-apply the migrations. If a migration fails midway, go-migrate marks the database *dirty*; fix the cause, then run `migrate ... force <version>` or reset the database.
 
 ## Key concepts
 

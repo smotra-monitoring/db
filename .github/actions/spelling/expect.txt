@@ -14,8 +14,6 @@ Postgre
 psql
 rowid
 smotra
-sqlc
-sqlite
 tcpconnect
 timescaledb
 TIMESTAMPTZ

@@ -6,26 +6,18 @@ Database migrations and schema for the Smotra monitoring platform.
 
 ```
 db/
-├── dev/
-│   ├── migrations/          # SQLite migrations (local development)
-│   ├── mock-data/           # Seed data for development
-│   └── sqlc/
-│       └── sqlc.yaml        # sqlc code-generation config (SQLite engine)
 ├── prod/
 │   └── migrations/          # PostgreSQL + TimescaleDB migrations (production)
 └── docs/                    # This documentation
 ```
 
-## Environments
+## Database
 
-| | Dev | Prod |
-|---|---|---|
-| Engine | SQLite 3 | PostgreSQL + TimescaleDB |
-| Migration tool | Any SQLite runner | Any Postgres runner (e.g. `migrate`, `goose`, `flyway`) |
-| Time-series | — | `check_results` and `agent_vitals` are TimescaleDB hypertables |
-| Boolean type | `INTEGER` (0/1) | `BOOLEAN` |
-| JSON type | `TEXT` | `JSONB` |
-| Timestamps | `DATETIME` | `TIMESTAMPTZ` |
+| | |
+|---|---|
+| Engine | PostgreSQL + TimescaleDB |
+| Migration tool | Any Postgres runner (e.g. `migrate`, `goose`, `flyway`) |
+| Time-series | `check_results` and `agent_vitals` are TimescaleDB hypertables |
 
 ## Migrations
 
@@ -39,34 +31,7 @@ Each file is numbered and self-contained. Apply them in order.
 | 0004 | `0004_agent_vitals.up.sql` | Agent vitals time-series; TimescaleDB hypertable on `reported_at` |
 | 0005 | `0005_sessions.up.sql` | OAuth2 pending states and session management |
 
-### Running dev migrations (SQLite)
-
-**Option A — sqlite3 CLI**
-
-```sh
-sqlite3 smotra.db < dev/migrations/0001_schema.up.sql
-sqlite3 smotra.db < dev/migrations/0002_check_results.up.sql
-sqlite3 smotra.db < dev/migrations/0003_topology.up.sql
-sqlite3 smotra.db < dev/migrations/0004_agent_vitals.up.sql
-sqlite3 smotra.db < dev/migrations/0005_sessions.up.sql
-
-# Optional: load mock data
-sqlite3 smotra.db < dev/mock-data/0001.sql
-```
-
-**Option B — [golang-migrate](https://github.com/golang-migrate/migrate)**
-
-```sh
-migrate -path dev/migrations -database "sqlite3://smotra.db" up
-```
-
-Roll back all applied migrations:
-
-```sh
-migrate -path dev/migrations -database "sqlite3://smotra.db" down
-```
-
-### Running prod migrations (PostgreSQL + TimescaleDB)
+### Running migrations (PostgreSQL + TimescaleDB)
 
 TimescaleDB must be installed on the server. Migration 0001 runs `CREATE EXTENSION IF NOT EXISTS timescaledb;` (requires a superuser or sufficient privileges). Re-create it manually if you wipe the `public` schema.
 
@@ -145,18 +110,6 @@ SELECT add_compression_policy('agent_vitals', INTERVAL '7 days');
 
 Sessions are opaque-token based. The plaintext token is never stored — only its SHA-256 hash. Sessions have a sliding 7-day window capped by a hard 90-day expiry. IDP tokens are stored server-side and refreshed transparently.
 
-## Code generation (sqlc)
-
-`dev/sqlc/sqlc.yaml` points sqlc at the dev SQLite migrations and the shared query directory. After changing the schema run:
-
-```sh
-cd dev/sqlc
-sqlc generate
-```
-
-See the [sqlc documentation](https://docs.sqlc.dev) for details.
-
 ## Further reading
 
 - [Schema reference](schema.md) — full table/column reference with ER diagram
-- [Dev vs prod differences](dev-vs-prod.md) — SQLite → PostgreSQL/TimescaleDB mapping
